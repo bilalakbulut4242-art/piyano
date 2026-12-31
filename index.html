@@ -33,6 +33,7 @@ button.g{background:none;color:var(--ink);border:2px solid var(--b);box-shadow:0
 @keyframes k{0%,100%{transform:scaleY(.65);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}}
 @media (prefers-reduced-motion:reduce){.keys i{animation:none}}
 #vol{width:240px;accent-color:var(--b)}
+#nick{font:400 14px Unbounded,system-ui,sans-serif;text-align:center;width:240px;padding:12px;border-radius:30px;border:2px solid var(--a);background:#14103a;color:var(--ink);user-select:text;-webkit-user-select:text}
 .row{display:flex;gap:12px}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -45,9 +46,9 @@ button.g{background:none;color:var(--ink);border:2px solid var(--b);box-shadow:0
 <div id="hud"><span id="lv"></span><span id="sc"></span><span id="hp"></span></div>
 <div id="ctl"><span id="spd"></span><button id="pz">⏸ Dondur</button><button id="home">Ana menü</button></div>
 <div id="prog"><div id="pf"></div></div>
-<div class="s" id="board" hidden><p>Dünya sıralaması</p><p id="list"></p><p>Facebook ile bağlanırsan ilk adın ve skorun herkese görünür.</p><button id="close">Kapat</button></div>
+<div class="s" id="board" hidden><p>Dünya sıralaması</p><p id="list"></p><input id="nick" maxlength="20" placeholder="Takma adın" aria-label="Takma ad"><button id="join">Tabloya katıl</button><p>Takma adın ve skorun herkese görünür.<br>Gerçek adını yazma.</p><button class="g" id="del" hidden>Skorumu sil</button><button class="g" id="close">Kapat</button></div>
 <div class="s" id="load"><div class="keys"><i style="--d:0.00s"></i><i style="--d:0.12s"></i><i style="--d:0.24s"></i><i style="--d:0.36s"></i><i style="--d:0.48s"></i><i style="--d:0.60s"></i><i style="--d:0.72s"></i></div><h1>Sonsuz<br>Piyano</h1><div id="bar"><div id="fill"></div></div><p id="pct">Yükleniyor %0</p></div>
-<div class="s" id="menu" hidden><div class="keys"><i style="--d:0.00s"></i><i style="--d:0.12s"></i><i style="--d:0.24s"></i><i style="--d:0.36s"></i><i style="--d:0.48s"></i><i style="--d:0.60s"></i><i style="--d:0.72s"></i></div><h1 id="title">Sonsuz<br>Piyano</h1><p id="info">Parlayan tuşlara sırayla dokun.<br>Klavyede: D F J K</p><button id="go">Oyna</button><button id="buy" hidden>Sonsuz can al</button><button class="g" id="cont" hidden></button><button class="g" id="face" hidden>Facebook ile bağlan</button><button class="g" id="del" hidden>Hesabımı ve kaydımı sil</button><button class="g" id="rank" hidden>Dünya sıralaması</button><button class="g" id="set">⚙ Ayarlar</button></div>
+<div class="s" id="menu" hidden><div class="keys"><i style="--d:0.00s"></i><i style="--d:0.12s"></i><i style="--d:0.24s"></i><i style="--d:0.36s"></i><i style="--d:0.48s"></i><i style="--d:0.60s"></i><i style="--d:0.72s"></i></div><h1 id="title">Sonsuz<br>Piyano</h1><p id="info">Parlayan tuşlara sırayla dokun.<br>Klavyede: D F J K</p><button id="go">Oyna</button><button id="buy" hidden>Sonsuz can al</button><button class="g" id="cont" hidden></button><button class="g" id="rank" hidden>Dünya sıralaması</button><button class="g" id="set">⚙ Ayarlar</button></div>
 <div class="s" id="opts" hidden><p>Ayarlar</p><p id="vt"></p><input type="range" id="vol" min="0" max="100" step="10" aria-label="Ses düzeyi"><div class="row"><button class="g" id="vd">Ses kıs</button><button class="g" id="vu">Ses aç</button></div><button class="g" id="fx">HDR efekti: açık</button><button id="back">Geri</button></div>
 </div>
 <script>
@@ -133,24 +134,28 @@ let p=0;const it=setInterval(()=>{p=Math.min(100,p+4);$('fill').style.width=p+'%
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 <script type="module">
-// Firebase projenin ayarlarını buraya yapıştır
-const config={apiKey:"BURAYA",authDomain:"BURAYA",projectId:"BURAYA",appId:"BURAYA"};
-if(config.apiKey!=="BURAYA")try{
+const config={apiKey:"AIzaSyAmgX9WkaevBckqpI7DjFgYam4T0C9o944",authDomain:"piyano-effe2.firebaseapp.com",projectId:"piyano-effe2",appId:"1:587074914463:web:16ed89ad5db9bbdcbabaaa"};
+$('rank').hidden=false;$('close').onclick=()=>{$('board').hidden=true};
+let nick='';try{nick=localStorage.getItem('nick')||''}catch(e){}
+$('nick').value=nick;$('del').hidden=!nick;
+$('rank').onclick=()=>{$('board').hidden=false;$('list').textContent='Yükleniyor…'};
+try{
 const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const [{initializeApp},A,F]=await Promise.all(['app','auth','firestore'].map(n=>import(V+n+'.js')));
-const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app),fb=new A.FacebookAuthProvider();
-const ref=()=>F.doc(db,'saves',auth.currentUser.uid);
-let ready=false;
-window.cloudSave=()=>{if(ready&&auth.currentUser){F.setDoc(ref(),{best,maxLv,vip,rec}).catch(()=>{});if(rec>0)F.setDoc(F.doc(db,'scores',auth.currentUser.uid),{name:(auth.currentUser.displayName||'Oyuncu').split(' ')[0].slice(0,20),score:rec}).catch(()=>{})}};
-A.onAuthStateChanged(auth,async u=>{ready=false;$('face').textContent=u?'Çıkış yap':'Facebook ile bağlan';$('face').hidden=false;$('del').hidden=!u;if(!u)return;
-try{const d=(await F.getDoc(ref())).data()||{};best=Math.max(best,d.best||0);maxLv=Math.max(maxLv,d.maxLv||1);rec=Math.max(rec,d.rec||0);if(d.vip){vip=true;$('buy').hidden=true}ready=true;keep();cloudSave()}catch(e){}});
-$('rank').hidden=false;$('close').onclick=()=>{$('board').hidden=true};
-$('rank').onclick=async()=>{const L=$('list');$('board').hidden=false;L.textContent='Yükleniyor…';
+const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app);
+const mine=()=>F.doc(db,'scores',auth.currentUser.uid);
+const send=async()=>{if(!nick||rec<1)return;if(!auth.currentUser)await A.signInAnonymously(auth);await F.setDoc(mine(),{name:nick,score:rec})};
+window.cloudSave=()=>{send().catch(()=>{})};
+async function show(){const L=$('list');L.textContent='Yükleniyor…';
 try{const q=await F.getDocs(F.query(F.collection(db,'scores'),F.orderBy('score','desc'),F.limit(20)));L.textContent='';
-q.docs.forEach((d,i)=>{const r=document.createElement('div');r.textContent=(i+1)+'. '+d.data().name+' — '+d.data().score;L.append(r)});if(q.empty)L.textContent='Henüz skor yok.'}catch(e){L.textContent='Sıralama alınamadı.'}};
-$('face').onclick=()=>{(auth.currentUser?A.signOut(auth):A.signInWithPopup(auth,fb)).catch(()=>alert('Bağlanılamadı, tekrar dene.'))};
-$('del').onclick=async()=>{if(!confirm('Hesabın ve bulut kaydın silinsin mi?'))return;try{await A.reauthenticateWithPopup(auth.currentUser,fb);ready=false;await F.deleteDoc(F.doc(db,'scores',auth.currentUser.uid));await F.deleteDoc(ref());await A.deleteUser(auth.currentUser)}catch(e){alert('Silinemedi, tekrar dene.')}};
-}catch(e){}
+q.docs.forEach((d,i)=>{const r=document.createElement('div');r.textContent=(i+1)+'. '+d.data().name+' — '+d.data().score;L.append(r)});if(q.empty)L.textContent='Henüz skor yok.'}catch(e){L.textContent='Sıralama alınamadı.'}}
+$('rank').onclick=()=>{$('board').hidden=false;show()};
+$('join').onclick=async()=>{const v=$('nick').value.trim().slice(0,20);if(!v)return;nick=v;try{localStorage.setItem('nick',v)}catch(e){}$('del').hidden=false;
+try{await auth.authStateReady();await send();await show()}catch(e){$('list').textContent='Skor gönderilemedi.'}};
+$('del').onclick=async()=>{if(!confirm('Skorun tablodan silinsin mi?'))return;try{await auth.authStateReady();if(auth.currentUser){await F.deleteDoc(mine());await A.deleteUser(auth.currentUser)}nick='';$('nick').value='';try{localStorage.removeItem('nick')}catch(e){}$('del').hidden=true;show()}catch(e){alert('Silinemedi, tekrar dene.')}};
+if(!$('board').hidden)show();
+auth.authStateReady().then(cloudSave);
+}catch(e){$('rank').onclick=()=>{$('board').hidden=false;$('list').textContent='Bağlantı yok. İnternetini kontrol edip oyunu yeniden aç.'}}
 </script>
 </body>
 </html>
